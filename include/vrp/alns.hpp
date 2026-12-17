@@ -80,6 +80,10 @@ struct AlnsOptions {
     double score_better = 9.0;     // better than the current solution
     double score_accepted = 13.0;  // worse, but accepted
 
+    // Operators the search may pick (for ablation studies). At least one of each kind must stay on.
+    std::array<bool, kDestroyOperators.size()> use_destroy{true, true, true, true};
+    std::array<bool, kRepairOperators.size()> use_repair{true, true, true};
+
     // Run the granular local search on complete candidates within this share of the best distance.
     bool local_search = true;
     double local_search_threshold = 0.01;

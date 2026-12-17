@@ -50,3 +50,18 @@ def summary_table(rows: list, methods: list) -> str:
             gap = f"{sum(gaps) / len(gaps):.1f}%" if gaps else "n/a"
             out.append(f"| {cls} | {method} | {vehicles} | {distance} | {len(gaps)}/{n} | {gap} | {inf} | {secs:.2f} |")
     return "\n".join(out)
+
+
+def combine_histories(history_dir: Path, out: Path) -> int:
+    """Joins the per-run convergence files (<instance>_s<seed>.csv) into one CSV. Returns the number of runs."""
+    files = sorted(Path(history_dir).glob("*_s*.csv"))
+    with out.open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["instance", "seed", "iteration", "seconds", "vehicles", "distance"])
+        for path in files:
+            name, seed = path.stem.rsplit("_s", 1)
+            with path.open() as h:
+                for row in csv.DictReader(h):
+                    writer.writerow([name.upper(), seed, row["iteration"], row["seconds"], row["vehicles"],
+                                     row["distance"]])
+    return len(files)

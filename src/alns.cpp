@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <numeric>
+#include <stdexcept>
 #include <utility>
 
 #include "vrp/evaluator.hpp"
@@ -319,6 +320,10 @@ int fleet_lower_bound(const Instance& inst) {
 }  // namespace
 
 AlnsResult alns(const Instance& inst, const Solution& start, const AlnsOptions& opt) {
+    if (std::none_of(opt.use_destroy.begin(), opt.use_destroy.end(), [](bool b) { return b; }) ||
+        std::none_of(opt.use_repair.begin(), opt.use_repair.end(), [](bool b) { return b; })) {
+        throw std::invalid_argument("alns: at least one destroy and one repair operator must be enabled");
+    }
     using Clock = std::chrono::steady_clock;
     const auto t0 = Clock::now();
     auto elapsed = [&] { return std::chrono::duration<double>(Clock::now() - t0).count(); };
@@ -339,8 +344,9 @@ AlnsResult alns(const Instance& inst, const Solution& start, const AlnsOptions& 
     if (!best.complete()) repair(best, Repair::kGreedy, std::numeric_limits<int>::max());
 
     AlnsResult result;
-    result.destroy_weights.fill(1.0);
-    result.repair_weights.fill(1.0);
+    for (std::size_t i = 0; i < kDestroyOperators.size(); ++i)
+        result.destroy_weights[i] = opt.use_destroy[i] ? 1.0 : 0.0;
+    for (std::size_t i = 0; i < kRepairOperators.size(); ++i) result.repair_weights[i] = opt.use_repair[i] ? 1.0 : 0.0;
     std::array<double, kDestroyOperators.size()> destroy_score{};
     std::array<double, kRepairOperators.size()> repair_score{};
     std::array<int, kDestroyOperators.size()> destroy_count{};
@@ -445,14 +451,15 @@ AlnsResult alns(const Instance& inst, const Solution& start, const AlnsOptions& 
                     result.destroy_weights[i] = (1.0 - opt.reaction) * result.destroy_weights[i] +
                                                 opt.reaction * destroy_score[i] / destroy_count[i];
                 }
-                result.destroy_weights[i] = std::max(result.destroy_weights[i], 0.05);
+                // A floor keeps every enabled operator in play; disabled ones stay at zero.
+                result.destroy_weights[i] = opt.use_destroy[i] ? std::max(result.destroy_weights[i], 0.05) : 0.0;
             }
             for (std::size_t i = 0; i < repair_score.size(); ++i) {
                 if (repair_count[i] > 0) {
                     result.repair_weights[i] = (1.0 - opt.reaction) * result.repair_weights[i] +
                                                opt.reaction * repair_score[i] / repair_count[i];
                 }
-                result.repair_weights[i] = std::max(result.repair_weights[i], 0.05);
+                result.repair_weights[i] = opt.use_repair[i] ? std::max(result.repair_weights[i], 0.05) : 0.0;
             }
             destroy_score.fill(0.0);
             repair_score.fill(0.0);

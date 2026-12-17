@@ -121,7 +121,7 @@ Every solution from every method is re-checked by the same C++ evaluator, so the
 | **M1 core** | CMake project (C++20, gcc and clang), Solomon parser, instance download script with checksums, solution evaluator and feasibility checker, CLI `vrp solve`, GoogleTest, CI with sanitizers | Hand-built 5-customer cases pass; a known SINTEF solution for C101 evaluates to its published distance |
 | **M2 construction + local search** | Savings, Solomon I1, O(1) route summaries, four local-search operators with granular neighbours; Google Benchmark | Every operator keeps solutions feasible (tested on random moves); O(1) vs naive check measured in moves/second |
 | **M3 ALNS** | Destroy and repair operators, adaptive weights, SA acceptance, fleet reduction, fixed-seed reproducibility | Same seed gives the same solution; beats I1 + local search on all six classes |
-| **M4 experiments** | All 56 instances × 5 seeds at 30 s; OR-Tools at 30 s; gap to best known by class; operator ablation; convergence plot | Results table and 2 charts in `results/`; full run under 1 hour on 4 cores |
+| **M4 experiments** | All 56 instances × 5 seeds at 30 s; OR-Tools at 30 s; gap to best known by class; operator ablation (one part off at a time, 3 seeds × 5 s on the 20 R1 and RC1 instances, to fit the hour); convergence plot | Results table and 2 charts in `results/`; full run under 1 hour on 4 cores |
 | **M5 ship** | README (template order), v1.0.0 release notes, career kit and website card | CI green, release notes |
 
 ## 5. Targets

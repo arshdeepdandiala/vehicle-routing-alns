@@ -1,5 +1,102 @@
 # Results
 
+## M4: 30-second runs, OR-Tools and an ablation
+
+The full experiment takes 52 minutes on 4 cores (Release build):
+
+```bash
+python3 scripts/run_experiments.py --methods alns --seeds 5 --time 30 --jobs 4 \
+    --history /tmp/history --out results/alns_30s.csv               # 35 min, also writes alns_30s_history.csv
+pip install -r scripts/requirements.txt
+python3 scripts/ortools_baseline.py --time 30 --jobs 4 --out results/ortools_30s.csv   # 7 min
+python3 scripts/run_experiments.py --ablation --seeds 3 --time 5 --jobs 4 \
+    --instances R101,R102,R103,R104,R105,R106,R107,R108,R109,R110,R111,R112,RC101,RC102,RC103,RC104,RC105,RC106,RC107,RC108 \
+    --out results/ablation_5s.csv                                   # 10 min
+python3 scripts/plots.py --ortools results/ortools_30s.csv          # the two charts
+```
+
+### ALNS against OR-Tools and the best-known solutions, 30 seconds per instance
+
+ALNS: mean of seeds 1 to 5 ([`alns_30s.csv`](alns_30s.csv)). OR-Tools 9.15 routing solver: parallel cheapest
+insertion, then guided local search, with the same fleet-first objective (a truck costs 10,000 distance units),
+one run ([`ortools_30s.csv`](ortools_30s.csv)). Every solution of both was checked by `vrp evaluate`; none is
+infeasible.
+
+| Class | Best-known trucks | ALNS trucks | OR-Tools trucks | ALNS distance gap* | OR-Tools distance gap* |
+|---|---|---|---|---|---|
+| C1 | 10.00 | 10.00 | 10.00 | 0.0% | 2.4% |
+| C2 | 3.00 | 3.00 | 3.00 | 0.0% | 0.7% |
+| R1 | 11.92 | 12.12 | 12.83 | 0.6% | 0.2% |
+| R2 | 2.73 | 2.76 | 3.09 | 1.9% | 4.1% |
+| RC1 | 11.50 | 11.75 | 13.25 | 0.3% | n/a |
+| RC2 | 3.25 | 3.25 | 3.50 | 2.1% | 7.3% |
+| **All 56** | **405** | **409.8** | **436** | **0.9%** | **3.2%** |
+
+Trucks are the mean per instance in the class (the total for All). *Distance gap to best-known, over the runs that
+use the best-known number of trucks: 256 of 280 ALNS runs, 31 of 56 OR-Tools runs (none in RC1). Per-class
+summaries with distances are printed by the scripts.
+
+![Extra trucks per instance compared with the best-known solutions, by class](trucks_by_class.svg)
+
+What this shows:
+
+- **The ALNS uses 409.8 trucks on average, against 405 best-known and 436 for OR-Tools.** It is at least as good as
+  OR-Tools on every one of the 56 instances (fewer trucks or the same trucks and less distance on 46, the same
+  solution value on 10), so the plan's OR-Tools target holds everywhere. OR-Tools matches the best-known fleet on all
+  clustered instances; its weak spot is the tight-window RC1 class, where it uses 1.75 trucks too many per instance.
+- **Seeds matter as much as seconds.** The five ALNS seeds use 407, 408, 409, 412 and 413 trucks in total. Taking
+  the best of the five seeds per instance gives 406 trucks, the best-known fleet on 55 of 56 instances (RC105 uses
+  14 instead of 13) and a mean distance gap of 0.3%.
+- **The plan's targets:** best-known fleet on most type-1 instances (yes: 24.6 of 29 per seed on average); distance
+  within 3% where the fleet matches (0.9%); fewer or equal trucks and less distance than OR-Tools at the same time
+  limit (yes, on every instance).
+
+![Trucks used over all 56 instances as the search runs](convergence.svg)
+
+The convergence chart ([`alns_30s_history.csv`](alns_30s_history.csv)) shows where the time goes: the search starts at 456
+trucks, is at 410.6 after 2 seconds, and the last 28 seconds remove less than one more truck on average. More time per run
+helps less than more seeds, which run in parallel.
+
+### Which parts of the ALNS matter
+
+Each variant switches one part off (`vrp solve --disable ...`) and runs 5 seconds with 3 seeds on the 20 R1 and
+RC1 instances, where fleet reduction is hardest ([`ablation_5s.csv`](ablation_5s.csv)). Best-known: 235 trucks.
+
+| Variant | Trucks (3 seeds) | Mean trucks | Mean distance |
+|---|---|---|---|
+| Full ALNS | 242, 241, 242 | 241.7 | 25,666 |
+| No regret repair (greedy only) | 249, 248, 249 | **248.7** | 25,673 |
+| No fleet phase | 245, 246, 247 | **246.0** | 25,195 |
+| No local search | 242, 240, 242 | 241.3 | 25,561 |
+| No random removal | 241, 241, 243 | 241.7 | 25,631 |
+| No worst removal | 241, 241, 241 | 241.0 | 25,769 |
+| No Shaw removal | 241, 241, 244 | 242.0 | 25,680 |
+| No route removal | 242, 241, 242 | 241.7 | 25,744 |
+
+- **Regret repair is worth 7 trucks and the fleet phase 4** on these 20 instances, well outside the spread between
+  seeds (3 trucks at most). Without the fleet phase the search spends its time on distance (lowest distance in the
+  table) and keeps the extra trucks.
+- **No single destroy operator matters on its own**, and neither does the local search: each change is within the
+  spread between seeds. The operators overlap, so the adaptive weights move work to the others when one is off.
+  The local search adds code and does not pay for itself at 5 seconds; it stays in because it costs no trucks, and
+  this is reported rather than tuned away.
+
+### What it is worth: trucks and kilometres per day
+
+Read each instance as one day of deliveries to 100 stores from one depot, with one distance unit as one kilometre.
+Generic, stated costs: **$350 per truck per day** (driver and vehicle) and **$0.80 per km** (fuel and wear),
+250 delivery days a year. These are illustrative assumptions, not data from any company.
+
+| Compared with | Trucks saved per day | Km saved per day | Saving per day | Saving per year |
+|---|---|---|---|---|
+| Clarke–Wright savings (the dispatcher rule) | 5.90 | 167 | $2,198 | $549,000 |
+| Solomon I1 + local search (a good construction) | 0.82 | 55 | $333 | $83,000 |
+| OR-Tools, 30 seconds | 0.47 | 10 | $172 | $43,000 |
+
+The savings baseline is weak on time windows (13.2 trucks a day where 7.3 are enough, and over the 25-truck fleet
+on R101), so the honest headline is the middle row: against a careful construction heuristic, the ALNS needs
+about four fewer truck-days a week and saves $83,000 a year at these costs, in 30 seconds of computing per day.
+
 ## M3: adaptive large neighbourhood search (ALNS)
 
 `scripts/run_experiments.py --methods alns --seeds 1 --time 10 --jobs 4` runs the ALNS for 10 seconds on each of the

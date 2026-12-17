@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="380" viewBox="0 0 720 380" role="img" aria-label="Extra trucks per instance compared with best-known, by class and method">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="56.0" y="24.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">Extra trucks per instance compared with the best-known solutions</text>
+<text x="56.0" y="40.0" font-size="12" fill="#666666" text-anchor="start" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">Mean by problem class; lower is better, 0 matches best-known</text>
+<rect x="56" y="54" width="12" height="12" rx="2" fill="#257de0"/>
+<text x="74.0" y="64.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">I1 + local search</text>
+<rect x="213.5" y="54" width="12" height="12" rx="2" fill="#f47230"/>
+<text x="231.5" y="64.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">ALNS 30 s</text>
+<rect x="311.0" y="54" width="12" height="12" rx="2" fill="#00b894"/>
+<text x="329.0" y="64.0" font-size="12" fill="#191919" text-anchor="start" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">OR-Tools 30 s</text>
+<line x1="56" x2="696" y1="332.0" y2="332.0" stroke="#e3e3e3" stroke-width="1"/>
+<text x="48.0" y="336.0" font-size="11" fill="#666666" text-anchor="end" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0</text>
+<line x1="56" x2="696" y1="224.2" y2="224.2" stroke="#e3e3e3" stroke-width="1"/>
+<text x="48.0" y="228.2" font-size="11" fill="#666666" text-anchor="end" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">1</text>
+<line x1="56" x2="696" y1="116.3" y2="116.3" stroke="#e3e3e3" stroke-width="1"/>
+<text x="48.0" y="120.3" font-size="11" fill="#666666" text-anchor="end" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">2</text>
+<text x="83.8" y="327.0" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0</text>
+<text x="109.3" y="327.0" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0</text>
+<text x="134.9" y="327.0" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0</text>
+<text x="109.3" y="350.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">C1</text>
+<path d="M178.7,332.0 V322.5 Q178.7,318.5 182.7,318.5 H198.2 Q202.2,318.5 202.2,322.5 V332.0 Z" fill="#257de0"/>
+<text x="190.4" y="313.5" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0.12</text>
+<text x="216.0" y="327.0" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0</text>
+<text x="241.6" y="327.0" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0</text>
+<text x="216.0" y="350.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">C2</text>
+<path d="M285.3,332.0 V129.3 Q285.3,125.3 289.3,125.3 H304.9 Q308.9,125.3 308.9,129.3 V332.0 Z" fill="#257de0"/>
+<text x="297.1" y="120.3" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">1.92</text>
+<path d="M310.9,332.0 V314.4 Q310.9,310.4 314.9,310.4 H330.4 Q334.4,310.4 334.4,314.4 V332.0 Z" fill="#f47230"/>
+<text x="322.7" y="305.4" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0.20</text>
+<path d="M336.4,332.0 V237.2 Q336.4,233.2 340.4,233.2 H356.0 Q360.0,233.2 360.0,237.2 V332.0 Z" fill="#00b894"/>
+<text x="348.2" y="228.2" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0.92</text>
+<text x="322.7" y="350.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">R1</text>
+<path d="M392.0,332.0 V287.0 Q392.0,283.0 396.0,283.0 H411.6 Q415.6,283.0 415.6,287.0 V332.0 Z" fill="#257de0"/>
+<text x="403.8" y="278.0" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0.45</text>
+<path d="M417.6,332.0 V332.0 Q417.6,328.1 421.5,328.1 H437.2 Q441.1,328.1 441.1,332.0 V332.0 Z" fill="#f47230"/>
+<text x="429.3" y="323.1" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0.04</text>
+<path d="M443.1,332.0 V296.8 Q443.1,292.8 447.1,292.8 H462.7 Q466.7,292.8 466.7,296.8 V332.0 Z" fill="#00b894"/>
+<text x="454.9" y="287.8" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0.36</text>
+<text x="429.3" y="350.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">R2</text>
+<path d="M498.7,332.0 V120.3 Q498.7,116.3 502.7,116.3 H518.2 Q522.2,116.3 522.2,120.3 V332.0 Z" fill="#257de0"/>
+<text x="510.4" y="111.3" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">2.00</text>
+<path d="M524.2,332.0 V309.0 Q524.2,305.0 528.2,305.0 H543.8 Q547.8,305.0 547.8,309.0 V332.0 Z" fill="#f47230"/>
+<text x="536.0" y="300.0" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0.25</text>
+<path d="M549.8,332.0 V147.3 Q549.8,143.3 553.8,143.3 H569.3 Q573.3,143.3 573.3,147.3 V332.0 Z" fill="#00b894"/>
+<text x="561.6" y="138.3" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">1.75</text>
+<text x="536.0" y="350.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">RC1</text>
+<path d="M605.3,332.0 V255.1 Q605.3,251.1 609.3,251.1 H624.9 Q628.9,251.1 628.9,255.1 V332.0 Z" fill="#257de0"/>
+<text x="617.1" y="246.1" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0.75</text>
+<text x="642.7" y="327.0" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0</text>
+<path d="M656.4,332.0 V309.0 Q656.4,305.0 660.4,305.0 H676.0 Q680.0,305.0 680.0,309.0 V332.0 Z" fill="#00b894"/>
+<text x="668.2" y="300.0" font-size="10" fill="#191919" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">0.25</text>
+<text x="642.7" y="350.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="normal" style="font-family:system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">RC2</text>
+<line x1="56" x2="696" y1="332" y2="332" stroke="#666666" stroke-width="1"/>
+</svg>
