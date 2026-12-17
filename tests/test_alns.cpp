@@ -4,6 +4,7 @@
 #include <numeric>
 #include <random>
 #include <set>
+#include <stdexcept>
 #include <string>
 
 #include "test_helpers.hpp"
@@ -162,6 +163,34 @@ TEST(Alns, SameSeedSameResultWithAnIterationBudget) {
     const AlnsResult b = alns(inst, start, iterations(500, 7));
     EXPECT_EQ(a.best.routes, b.best.routes);
     EXPECT_EQ(a.history.size(), b.history.size());
+}
+
+TEST(Alns, DisabledOperatorsAreNeverChosen) {
+    const Instance inst = test::fixture("r101");
+    AlnsOptions opt = iterations(600);
+    opt.use_destroy = {true, false, true, false};  // random and Shaw only
+    opt.use_repair = {true, false, false};         // greedy only
+    const AlnsResult res = alns(inst, i1_ls(inst), opt);
+    EXPECT_TRUE(evaluate(inst, res.best).feasible);
+    for (std::size_t i = 0; i < kDestroyOperators.size(); ++i) {
+        if (opt.use_destroy[i]) {
+            EXPECT_GT(res.destroy_used[i], 0) << name(kDestroyOperators[i]);
+        } else {
+            EXPECT_EQ(res.destroy_used[i], 0) << name(kDestroyOperators[i]);
+        }
+    }
+    EXPECT_EQ(res.repair_used[0], 600);
+}
+
+TEST(Alns, NeedsAtLeastOneOperatorOfEachKind) {
+    const Instance inst = test::fixture("c101");
+    const Solution start = i1_ls(inst);
+    AlnsOptions no_destroy = iterations(10);
+    no_destroy.use_destroy = {false, false, false, false};
+    EXPECT_THROW((void)alns(inst, start, no_destroy), std::invalid_argument);
+    AlnsOptions no_repair = iterations(10);
+    no_repair.use_repair = {false, false, false};
+    EXPECT_THROW((void)alns(inst, start, no_repair), std::invalid_argument);
 }
 
 }  // namespace

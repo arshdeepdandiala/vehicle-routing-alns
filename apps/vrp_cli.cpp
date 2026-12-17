@@ -34,7 +34,7 @@ void print_usage() {
                  "  vrp info <instance>\n"
                  "  vrp evaluate <instance> <solution> [--truncate]\n"
                  "  vrp solve <instance> [--method M] [--seed N] [--time S] [--iterations N] [--out file]\n"
-                 "            [--history file] [--csv]\n"
+                 "            [--history file] [--disable list] [--csv]\n"
                  "\n"
                  "  --truncate  truncate each arc to one decimal (CVRPLIB convention)\n"
                  "  --method    savings | i1 | savings-ls | i1-ls | alns (default alns)\n"
@@ -42,6 +42,8 @@ void print_usage() {
                  "  --time      alns time limit in seconds (default 10 unless --iterations is given)\n"
                  "  --iterations alns iteration limit; alone, the run is exactly reproducible\n"
                  "  --history   alns: write each new best (iteration,seconds,vehicles,distance) to this CSV\n"
+                 "  --disable   alns: comma-separated parts to switch off, for ablation: random, worst, shaw,\n"
+                 "              route, greedy, regret-2, regret-3, fleet (the fleet phase), ls (local search)\n"
                  "  --out       write the routes to this file (CVRPLIB layout)\n"
                  "  --csv       print one line: instance,method,seed,vehicles,distance,seconds,feasible\n";
 }
@@ -97,6 +99,38 @@ int cmd_evaluate(std::span<const std::string_view> args) {
     return eval.feasible ? 0 : kExitInfeasible;
 }
 
+// Switches off the parts named in a comma-separated list. Returns false on an unknown name.
+bool apply_disable(std::string_view list, vrp::AlnsOptions& opt) {
+    while (!list.empty()) {
+        const std::size_t comma = list.find(',');
+        const std::string_view part = list.substr(0, comma);
+        list = comma == std::string_view::npos ? std::string_view{} : list.substr(comma + 1);
+        bool known = false;
+        for (std::size_t i = 0; i < vrp::kDestroyOperators.size(); ++i) {
+            if (part == vrp::name(vrp::kDestroyOperators[i])) {
+                opt.use_destroy[i] = false;
+                known = true;
+            }
+        }
+        for (std::size_t i = 0; i < vrp::kRepairOperators.size(); ++i) {
+            if (part == vrp::name(vrp::kRepairOperators[i])) {
+                opt.use_repair[i] = false;
+                known = true;
+            }
+        }
+        if (part == "fleet") {
+            opt.fleet_share = 0.0;
+            known = true;
+        }
+        if (part == "ls") {
+            opt.local_search = false;
+            known = true;
+        }
+        if (!known) return false;
+    }
+    return true;
+}
+
 int cmd_solve(std::span<const std::string_view> args) {
     std::string instance_path;
     std::string method = "alns";
@@ -104,6 +138,7 @@ int cmd_solve(std::span<const std::string_view> args) {
     std::string history_path;
     double time_limit = -1.0;
     long long iterations = 0;
+    std::string disable;
     unsigned seed = 1;
     bool csv = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
@@ -119,6 +154,8 @@ int cmd_solve(std::span<const std::string_view> args) {
             history_path = args[++i];
         } else if (arg == "--time" && has_value) {
             time_limit = std::stod(std::string(args[++i]));
+        } else if (arg == "--disable" && has_value) {
+            disable = args[++i];
         } else if (arg == "--iterations" && has_value) {
             iterations = std::stoll(std::string(args[++i]));
         } else if (arg == "--csv") {
@@ -152,6 +189,10 @@ int cmd_solve(std::span<const std::string_view> args) {
         opt.seed = seed;
         opt.max_iterations = iterations;
         opt.time_limit = time_limit >= 0.0 ? time_limit : (iterations > 0 ? 0.0 : 10.0);
+        if (!apply_disable(disable, opt)) {
+            print_usage();
+            return kExitUsage;
+        }
         const vrp::AlnsResult res = vrp::alns(inst, sol, opt);
         sol = res.best;
         alns_iterations = res.iterations;

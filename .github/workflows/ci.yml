@@ -46,8 +46,16 @@ jobs:
         run: build/release/bench/vrp_bench --benchmark_min_time=0.05s
       - name: Construction results on all 56 instances
         run: python3 scripts/run_construction.py --out /tmp/construction.csv
-      - name: ALNS smoke run (1 s on three instances)
-        run: python3 scripts/run_experiments.py --methods alns --time 1 --instances c101,r101,rc201 --out /tmp/alns.csv
+      - name: ALNS smoke run (1 s on three instances, with convergence history)
+        run: >-
+          python3 scripts/run_experiments.py --methods alns --time 1 --instances c101,r101,rc201
+          --history /tmp/hist --out /tmp/alns.csv && test -s /tmp/alns_history.csv
+      - name: Ablation smoke run (1 s on one instance)
+        run: python3 scripts/run_experiments.py --ablation --time 1 --instances r101 --out /tmp/ablation.csv
+      - name: Charts from the committed results
+        run: python3 scripts/plots.py --ortools results/ortools_30s.csv --outdir /tmp
+      - name: OR-Tools baseline smoke run (1 s on two instances)
+        run: pip install -r scripts/requirements.txt && python3 scripts/ortools_baseline.py --time 1 --instances c101,r101 --out /tmp/ortools.csv
 
   format:
     runs-on: ubuntu-24.04
