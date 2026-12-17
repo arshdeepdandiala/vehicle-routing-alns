@@ -15,6 +15,10 @@ inline constexpr double kTimeTolerance = 1e-4;
 /// Tolerance when comparing total distances.
 inline constexpr double kDistanceTolerance = 1e-6;
 
+/// Weight of one vehicle in the solvers' scalar cost. Larger than any Solomon solution's total distance, so
+/// minimising vehicle_cost * vehicles + distance is the same as the hierarchical objective of the benchmark.
+inline constexpr double kVehicleCost = 1e4;
+
 /// One route simulated from the depot and back, as in constraints (3)-(5) of docs/plan.md.
 struct RouteResult {
     double distance = 0.0;   // sum of c_ij along the route

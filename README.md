@@ -3,8 +3,13 @@
 Vehicle routing with time windows (VRPTW) in C++20: construction heuristics, local search and adaptive large
 neighbourhood search, benchmarked on Solomon's instances against Google OR-Tools and the best-known solutions.
 
-Work in progress. The plan is in [`docs/plan.md`](docs/plan.md). Milestone M1 (instance reader, solution checker,
-command-line tool, tests and CI) is in place; the solvers come in M2 and M3.
+Work in progress. The plan is in [`docs/plan.md`](docs/plan.md). In place so far:
+
+- **M1:** instance reader, solution checker, command-line tool, tests and CI.
+- **M2:** Clarke–Wright savings and Solomon I1 construction, and a granular local search (relocate, Or-opt, swap,
+  2-opt*) built on O(1) segment checks. Results are in [`results/README.md`](results/README.md).
+
+The ALNS metaheuristic comes in M3.
 
 ## How to run
 
@@ -13,9 +18,19 @@ data/get_solomon.sh                     # 56 Solomon instances + 49 SINTEF best-
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev
 build/dev/vrp info data/solomon/instances/r101.txt
 build/dev/vrp evaluate data/solomon/instances/c101.txt tests/data/c101.sintef.sol
+build/dev/vrp solve data/solomon/instances/r101.txt --method i1-ls --out r101.sol
 ```
 
-Requires CMake 3.24+, Ninja and a C++20 compiler (tested with GCC 13 and Clang 18). GoogleTest is fetched by CMake.
+`vrp solve` methods: `savings`, `i1` (best of eight Solomon I1 settings), and `savings-ls` / `i1-ls`, which add the
+local search. For the results tables and benchmarks, use the optimised build:
+
+```bash
+cmake --preset release && cmake --build --preset release
+python3 scripts/run_construction.py      # writes results/construction.csv and prints the table
+build/release/bench/vrp_bench            # move-check and local search benchmarks
+```
+
+Requires CMake 3.24+, Ninja and a C++20 compiler (tested with GCC 13 and Clang 18). GoogleTest and Google Benchmark are fetched by CMake.
 
 ## Checking solutions
 
