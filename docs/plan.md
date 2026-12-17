@@ -1,6 +1,7 @@
 # v1 plan: vehicle routing with time windows in C++20
 
-Status: proposal for review. Nothing in `src/` exists yet; this PR adds only this plan.
+Status: delivered in v1.0.0 (Dec 17 2026). Results against the targets in section 5 are in
+[`results/README.md`](../results/README.md).
 
 This is breadth repo 1 of 3. The core repos model planning problems in Python and hand them to a MIP solver. This
 repo shows the other half of OR engineering: writing the search yourself, in C++, fast enough to matter. The question
