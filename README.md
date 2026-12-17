@@ -10,7 +10,7 @@ to the best published routes and to Google OR-Tools in the same time, and which 
 
 > **Result (v1.0):** in 30 seconds per instance the search uses **409.8 trucks** across the 56 Solomon benchmark
 > instances, against **405** in the best published solutions and **436 for Google OR-Tools** at the same time limit.
-> It is at least as good as OR-Tools on every instance, and needs 0.82 fewer trucks and 55 fewer km a day than a
+> On the mean of 5 seeds it is at least as good as OR-Tools on every instance, and it needs 0.82 fewer trucks and 55 fewer km a day than a
 > good construction heuristic: about **$83,000 a year** at stated, generic costs.
 
 ## 1. Business problem
@@ -133,9 +133,13 @@ All 56 instances, 30 seconds each, the ALNS as the mean of 5 seeds. Full tables 
 | ALNS, best of 5 seeds | 406 | 0.3% |
 | OR-Tools, 30 s | 436 | 3.2% |
 | Solomon I1 + local search | 456 | |
-| Clarke–Wright savings | 740 | |
+| Clarke–Wright savings | 740† | |
 
-*Over the runs that use the best-known number of trucks.
+*Over the runs that use the best-known number of trucks. These are different instance sets for the two methods,
+since OR-Tools reaches the best-known fleet on only 31 instances (none in RC1). On those same 31 instances the ALNS
+gap is **0.7%** against 3.2% for OR-Tools.
+†Infeasible on R101, where it needs 31 trucks and the fleet has 25. It is kept as the dispatcher's rule, not as a
+plan anyone could run that day.
 
 ![Extra trucks per instance compared with the best-known solutions, by class](results/trucks_by_class.svg)
 
@@ -150,12 +154,13 @@ $0.80 per km and 250 delivery days a year (generic, stated assumptions, not comp
 
 | Compared with | Trucks saved per day | Km saved per day | Saving per year |
 |---|---|---|---|
-| Clarke–Wright savings | 5.90 | 167 | $549,000 |
+| Clarke–Wright savings† | 5.90 | 167 | $549,000 |
 | Solomon I1 + local search | 0.82 | 55 | $83,000 |
 | OR-Tools, 30 s | 0.47 | 10 | $43,000 |
 
-The savings rule is weak on time windows (13.2 trucks a day where 7.3 are enough), so the fair headline is the
-middle row.
+The savings rule is weak on time windows (13.2 trucks a day where 7.3 are enough, and over the fleet on R101), so
+the fair headline is the middle row. Read as days, the type-2 instances are long (their horizons run to 1,000 to
+3,400 time units), but most of the trucks saved come from the type-1 classes R1 and RC1, so the middle row holds up.
 
 ## 5. Sensitivity and scenario analysis
 
@@ -231,5 +236,6 @@ CMake; OR-Tools is needed only for its baseline script.
 Sister repos: [demand-forecast-replenishment](https://github.com/arshdeepdandiala/demand-forecast-replenishment),
 [inventory-optimization](https://github.com/arshdeepdandiala/inventory-optimization),
 [supplier-allocation-milp](https://github.com/arshdeepdandiala/supplier-allocation-milp),
-[capacitated-lot-sizing](https://github.com/arshdeepdandiala/capacitated-lot-sizing). Portfolio and case studies:
+[capacitated-lot-sizing](https://github.com/arshdeepdandiala/capacitated-lot-sizing), and the capstone that joins the
+supply chain repos, [supply-chain-decision-app](https://github.com/arshdeepdandiala/supply-chain-decision-app). Portfolio and case studies:
 [arshdeepsingh.ca](https://arshdeepsingh.ca).

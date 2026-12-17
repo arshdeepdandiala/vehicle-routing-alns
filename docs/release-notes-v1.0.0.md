@@ -7,7 +7,7 @@ Solomon instances against Google OR-Tools and the best-known published solutions
 
 - ALNS: 409.8 trucks on average over 5 seeds, against 405 best-known; 0.9% above best-known distance where the
   fleet matches. Best of 5 seeds: 406 trucks, the best-known fleet on 55 of 56 instances.
-- OR-Tools 9.15 at the same time limit: 436 trucks. The ALNS is at least as good on every instance.
+- OR-Tools 9.15 at the same time limit: 436 trucks. On the 5-seed mean the ALNS is at least as good on every instance (279 of 280 single runs).
 - Against Solomon I1 plus local search: 0.82 fewer trucks and 55 fewer km a day, about $83,000 a year at stated,
   generic costs.
 - Ablation: regret repair is worth 7 trucks and the fleet phase 4 on the hardest classes.

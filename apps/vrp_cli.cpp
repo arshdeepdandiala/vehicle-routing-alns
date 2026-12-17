@@ -15,6 +15,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "vrp/alns.hpp"
 #include "vrp/construct.hpp"

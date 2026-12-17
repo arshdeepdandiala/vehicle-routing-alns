@@ -33,16 +33,19 @@ infeasible.
 | **All 56** | **405** | **409.8** | **436** | **0.9%** | **3.2%** |
 
 Trucks are the mean per instance in the class (the total for All). *Distance gap to best-known, over the runs that
-use the best-known number of trucks: 256 of 280 ALNS runs, 31 of 56 OR-Tools runs (none in RC1). Per-class
+use the best-known number of trucks: 256 of 280 ALNS runs, 31 of 56 OR-Tools runs (none in RC1). Those are
+different instance sets; on the 31 instances where OR-Tools reaches the best-known fleet, the ALNS gap is 0.66% (155
+runs) against 3.2%. Per-class
 summaries with distances are printed by the scripts.
 
 ![Extra trucks per instance compared with the best-known solutions, by class](trucks_by_class.svg)
 
 What this shows:
 
-- **The ALNS uses 409.8 trucks on average, against 405 best-known and 436 for OR-Tools.** It is at least as good as
-  OR-Tools on every one of the 56 instances (fewer trucks or the same trucks and less distance on 46, the same
-  solution value on 10), so the plan's OR-Tools target holds everywhere. OR-Tools matches the best-known fleet on all
+- **The ALNS uses 409.8 trucks on average, against 405 best-known and 436 for OR-Tools.** On the mean of 5 seeds
+  it is at least as good as OR-Tools on every one of the 56 instances (fewer trucks or the same trucks and less
+  distance on 46, the same solution value on 10), and so is every single run but one (R201 seed 2, 0.12 longer with
+  the same 4 trucks), so the plan's OR-Tools target holds everywhere. OR-Tools matches the best-known fleet on all
   clustered instances; its weak spot is the tight-window RC1 class, where it uses 1.75 trucks too many per instance.
 - **Seeds matter as much as seconds.** The five ALNS seeds use 407, 408, 409, 412 and 413 trucks in total. Taking
   the best of the five seeds per instance gives 406 trucks, the best-known fleet on 55 of 56 instances (RC105 uses
