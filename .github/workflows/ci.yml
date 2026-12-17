@@ -46,6 +46,8 @@ jobs:
         run: build/release/bench/vrp_bench --benchmark_min_time=0.05s
       - name: Construction results on all 56 instances
         run: python3 scripts/run_construction.py --out /tmp/construction.csv
+      - name: ALNS smoke run (1 s on three instances)
+        run: python3 scripts/run_experiments.py --methods alns --time 1 --instances c101,r101,rc201 --out /tmp/alns.csv
 
   format:
     runs-on: ubuntu-24.04
