@@ -31,9 +31,25 @@ jobs:
       - name: CLI smoke test
         run: build/ci/vrp evaluate data/solomon/instances/c101.txt tests/data/c101.sintef.sol
 
+  release:
+    name: release / benchmarks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Get Solomon benchmark data
+        run: data/get_solomon.sh
+      - name: Configure and build
+        run: cmake --preset release && cmake --build --preset release
+      - name: Benchmarks (short run)
+        run: build/release/bench/vrp_bench --benchmark_min_time=0.05s
+      - name: Construction results on all 56 instances
+        run: python3 scripts/run_construction.py --out /tmp/construction.csv
+
   format:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: clang-format
-        run: clang-format --dry-run --Werror include/vrp/*.hpp src/*.cpp apps/*.cpp tests/*.cpp tests/*.hpp
+        run: clang-format --dry-run --Werror include/vrp/*.hpp src/*.cpp apps/*.cpp tests/*.cpp tests/*.hpp bench/*.cpp

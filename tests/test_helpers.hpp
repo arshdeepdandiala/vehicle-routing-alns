@@ -39,4 +39,9 @@ inline Instance tiny_instance() {
     return read_solomon(in);
 }
 
+/// One of the Solomon files kept in tests/data (c101, r101, rc201).
+inline Instance fixture(const std::string& name) {
+    return read_solomon_file(std::string(VRP_TEST_DATA_DIR) + "/" + name + ".txt");
+}
+
 }  // namespace vrp::test

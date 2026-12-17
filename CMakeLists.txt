@@ -9,6 +9,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(VRP_BUILD_TESTS "Build the GoogleTest suite" ON)
 option(VRP_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(VRP_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(VRP_BUILD_BENCHMARKS "Build the Google Benchmark micro-benchmarks" OFF)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -27,7 +28,8 @@ if(VRP_SANITIZE)
   target_link_options(vrp_options INTERFACE -fsanitize=address,undefined)
 endif()
 
-add_library(vrp src/instance.cpp src/solution.cpp src/evaluator.cpp)
+add_library(vrp src/instance.cpp src/solution.cpp src/evaluator.cpp src/route_plan.cpp src/construct.cpp
+                src/local_search.cpp)
 target_include_directories(vrp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(vrp PRIVATE vrp_options)
 
@@ -47,4 +49,19 @@ if(VRP_BUILD_TESTS)
   set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
   FetchContent_MakeAvailable(googletest)
   add_subdirectory(tests)
+endif()
+
+if(VRP_BUILD_BENCHMARKS)
+  include(FetchContent)
+  FetchContent_Declare(
+    benchmark
+    GIT_REPOSITORY https://github.com/google/benchmark.git
+    GIT_TAG v1.9.1
+    GIT_SHALLOW TRUE
+    FIND_PACKAGE_ARGS NAMES benchmark)
+  set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+  set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE BOOL "" FORCE)
+  set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+  FetchContent_MakeAvailable(benchmark)
+  add_subdirectory(bench)
 endif()
