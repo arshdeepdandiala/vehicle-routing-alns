@@ -2,7 +2,7 @@
 //
 //   vrp info <instance>
 //   vrp evaluate <instance> <solution> [--truncate]
-//   vrp solve <instance> [--method M] [--seed N] [--out file] [--csv]
+//   vrp solve <instance> [--method M] [--seed N] [--time S] [--iterations N] [--out file] [--history file] [--csv]
 //
 // Exit codes: 0 success (feasible), 1 infeasible solution, 2 usage or input error.
 
@@ -16,6 +16,7 @@
 #include <string>
 #include <string_view>
 
+#include "vrp/alns.hpp"
 #include "vrp/construct.hpp"
 #include "vrp/evaluator.hpp"
 #include "vrp/instance.hpp"
@@ -32,11 +33,15 @@ void print_usage() {
     std::cerr << "usage:\n"
                  "  vrp info <instance>\n"
                  "  vrp evaluate <instance> <solution> [--truncate]\n"
-                 "  vrp solve <instance> [--method M] [--seed N] [--out file] [--csv]\n"
+                 "  vrp solve <instance> [--method M] [--seed N] [--time S] [--iterations N] [--out file]\n"
+                 "            [--history file] [--csv]\n"
                  "\n"
                  "  --truncate  truncate each arc to one decimal (CVRPLIB convention)\n"
-                 "  --method    savings | i1 | savings-ls | i1-ls (default i1-ls)\n"
-                 "  --seed      random seed for the local search scan order (default 1)\n"
+                 "  --method    savings | i1 | savings-ls | i1-ls | alns (default alns)\n"
+                 "  --seed      random seed (default 1)\n"
+                 "  --time      alns time limit in seconds (default 10 unless --iterations is given)\n"
+                 "  --iterations alns iteration limit; alone, the run is exactly reproducible\n"
+                 "  --history   alns: write each new best (iteration,seconds,vehicles,distance) to this CSV\n"
                  "  --out       write the routes to this file (CVRPLIB layout)\n"
                  "  --csv       print one line: instance,method,seed,vehicles,distance,seconds,feasible\n";
 }
@@ -94,8 +99,11 @@ int cmd_evaluate(std::span<const std::string_view> args) {
 
 int cmd_solve(std::span<const std::string_view> args) {
     std::string instance_path;
-    std::string method = "i1-ls";
+    std::string method = "alns";
     std::string out_path;
+    std::string history_path;
+    double time_limit = -1.0;
+    long long iterations = 0;
     unsigned seed = 1;
     bool csv = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
@@ -107,6 +115,12 @@ int cmd_solve(std::span<const std::string_view> args) {
             seed = static_cast<unsigned>(std::stoul(std::string(args[++i])));
         } else if (arg == "--out" && has_value) {
             out_path = args[++i];
+        } else if (arg == "--history" && has_value) {
+            history_path = args[++i];
+        } else if (arg == "--time" && has_value) {
+            time_limit = std::stod(std::string(args[++i]));
+        } else if (arg == "--iterations" && has_value) {
+            iterations = std::stoll(std::string(args[++i]));
         } else if (arg == "--csv") {
             csv = true;
         } else if (instance_path.empty() && !arg.starts_with("--")) {
@@ -116,7 +130,8 @@ int cmd_solve(std::span<const std::string_view> args) {
             return kExitUsage;
         }
     }
-    const bool known = method == "savings" || method == "i1" || method == "savings-ls" || method == "i1-ls";
+    const bool known =
+        method == "savings" || method == "i1" || method == "savings-ls" || method == "i1-ls" || method == "alns";
     if (instance_path.empty() || !known) {
         print_usage();
         return kExitUsage;
@@ -125,11 +140,28 @@ int cmd_solve(std::span<const std::string_view> args) {
     const vrp::Instance inst = vrp::read_solomon_file(instance_path);
     const auto start = std::chrono::steady_clock::now();
     vrp::Solution sol = method.starts_with("savings") ? vrp::savings(inst) : vrp::solomon_i1_best(inst);
-    if (method.ends_with("-ls")) {
+    if (method.ends_with("-ls") || method == "alns") {
         vrp::RoutePlan plan(inst, sol);
         std::mt19937 rng(seed);
         vrp::LocalSearch(inst).run(plan, rng);
         sol = plan.to_solution();
+    }
+    long long alns_iterations = 0;
+    if (method == "alns") {
+        vrp::AlnsOptions opt;
+        opt.seed = seed;
+        opt.max_iterations = iterations;
+        opt.time_limit = time_limit >= 0.0 ? time_limit : (iterations > 0 ? 0.0 : 10.0);
+        const vrp::AlnsResult res = vrp::alns(inst, sol, opt);
+        sol = res.best;
+        alns_iterations = res.iterations;
+        if (!history_path.empty()) {
+            std::ofstream out(history_path);
+            out << "iteration,seconds,vehicles,distance\n";
+            for (const auto& h : res.history) {
+                out << h.iteration << ',' << h.seconds << ',' << h.vehicles << ',' << h.distance << '\n';
+            }
+        }
     }
     const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     const vrp::Evaluation eval = vrp::evaluate(inst, sol);
@@ -147,6 +179,7 @@ int cmd_solve(std::span<const std::string_view> args) {
         std::printf("vehicles   %d\n", eval.vehicles);
         std::printf("distance   %.2f\n", eval.distance);
         std::printf("time       %.3f s\n", seconds);
+        if (method == "alns") std::printf("iterations %lld\n", alns_iterations);
         std::printf("feasible   %s\n", eval.feasible ? "yes" : "no");
         for (const auto& v : eval.violations) std::printf("  - %s\n", v.c_str());
     }

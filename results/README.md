@@ -1,5 +1,51 @@
 # Results
 
+## M3: adaptive large neighbourhood search (ALNS)
+
+`scripts/run_experiments.py --methods alns --seeds 1 --time 10 --jobs 4` runs the ALNS for 10 seconds on each of the
+56 instances, starting from I1 + local search (seed 1, Release build, 4 runs in parallel on 4 cores, about 2.5
+minutes in all). Per-run results are in [`alns_10s.csv`](alns_10s.csv). These are first numbers with one seed; M4
+runs 30 seconds with 5 seeds and adds OR-Tools.
+
+| Class | Method | Vehicles (BKS) | Distance | Fleet = BKS | Gap where fleet = BKS | Infeasible | Time (s) |
+|---|---|---|---|---|---|---|---|
+| C1 | alns | 10.00 (10.00) | 828.4 | 9/9 | 0.0% | 0 | 90.05 |
+| C2 | alns | 3.00 (3.00) | 589.9 | 8/8 | 0.0% | 0 | 80.08 |
+| R1 | alns | 12.17 (11.92) | 1208.2 | 9/12 | 1.0% | 0 | 120.07 |
+| R2 | alns | 2.91 (2.73) | 953.0 | 9/11 | 2.7% | 0 | 110.16 |
+| RC1 | alns | 11.88 (11.50) | 1367.9 | 5/8 | 1.0% | 0 | 80.05 |
+| RC2 | alns | 3.25 (3.25) | 1160.8 | 8/8 | 4.0% | 0 | 80.10 |
+| All | alns | 413 (405) | 57385 | 48/56 | 1.5% | 0 | 560.51 |
+
+Time is the total over the instances in the class.
+
+What this shows:
+
+- **The ALNS takes the fleet from 456 trucks (I1 + local search) to 413**, against 405 in the best-known
+  solutions. It matches the best-known fleet on 48 of 56 instances; each of the other 8 (R103, R104, R112, R202,
+  R211, RC101, RC105, RC106) uses one truck more.
+- **Where the fleet matches, distance is 1.5% above best-known on average**, and exactly best-known on all of C1
+  and C2. R101 reaches the best-known 19 trucks and 1650.80.
+- The plan's targets were "match the best-known fleet on most type-1 instances" (23 of 29 here) and "within 3% on
+  distance where the fleet matches" (1.5% overall). RC2 is the weak class at 4.0%: its long routes leave many
+  ways to order the same customers, and 10 seconds is not enough to search them.
+- The plan's M3 check holds: the ALNS beats I1 + local search on every class (fewer trucks on five, shorter routes
+  on C1 with the same 10 trucks), and the same seed gives the same solution under an iteration budget.
+- Runs with one truck more than best-known show distances below best-known (R211 is 10% shorter with 3 trucks
+  instead of 2). That is the price of a truck under the fleet-first objective, not an error.
+
+How it works, in short (details in [`docs/plan.md`](../docs/plan.md)):
+
+- Each iteration removes 5 to 30 customers with one of four destroy operators (random, worst, Shaw-related, whole
+  route) and puts them back with one of three repair operators (greedy, regret-2, regret-3), each checked in
+  constant time with the segments from M2. Operators that lead to good solutions are picked more often.
+- The first half of the budget is a fleet phase: take the best solution, remove its smallest route and search with
+  one truck fewer until every customer fits again, then repeat. The second half shortens the routes.
+- Acceptance is simulated annealing; promising candidates also get the M2 local search.
+- About 6,000 iterations per second on these instances. With `--iterations` and no time limit, a run is exactly
+  reproducible from its seed; with a time limit the result depends on machine speed.
+
+
 ## M2: construction and local search
 
 `scripts/run_construction.py` runs each method once on all 56 Solomon instances (Release build, seed 1) and writes

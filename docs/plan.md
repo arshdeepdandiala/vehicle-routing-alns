@@ -87,15 +87,16 @@ Vigo 2003). First-improvement, random order.
 
 Adaptive Large Neighbourhood Search (Ropke and Pisinger 2006):
 
-- **Destroy** 10–40% of customers: random, worst-distance, related (Shaw: close in space and time), whole route.
+- **Destroy** 5 to 30 customers (5–30% on 100 customers): random, worst-distance, related (Shaw: close in space and
+  time), whole route. Tuned down from 10–40% in M3: larger removals slowed each iteration without better results.
 - **Repair:** greedy insertion, regret-2 and regret-3 insertion.
 - **Adaptive weights:** each operator's chance grows with how often it finds new best, improving or accepted
   solutions, updated every 100 iterations.
 - **Acceptance:** simulated annealing, starting temperature set so a 5% worse solution is accepted half the time,
   cooled to a small value by the time limit.
-- **Fleet reduction:** a route-removal phase that tries to empty the shortest route and reinsert its customers, since
-  trucks dominate the objective.
-- Local search is applied to new best solutions.
+- **Fleet reduction:** for the first half of the budget, remove the route with fewest customers from the best
+  solution and search with one truck fewer until every customer fits again, since trucks dominate the objective.
+- Local search is applied to complete candidates within 1% of the best distance, so it also polishes near-misses.
 
 Why ALNS and not a genetic algorithm (HGS, the state of the art): ALNS is simple enough to explain on a whiteboard,
 each operator is a few dozen lines that can be tested alone, and the ablation in M4 shows what each one is worth.

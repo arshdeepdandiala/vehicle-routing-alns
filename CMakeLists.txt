@@ -29,7 +29,7 @@ if(VRP_SANITIZE)
 endif()
 
 add_library(vrp src/instance.cpp src/solution.cpp src/evaluator.cpp src/route_plan.cpp src/construct.cpp
-                src/local_search.cpp)
+                src/local_search.cpp src/alns.cpp)
 target_include_directories(vrp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(vrp PRIVATE vrp_options)
 
