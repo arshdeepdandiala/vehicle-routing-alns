@@ -63,8 +63,9 @@ void print_usage() {
                  "  --root-only stop after column generation at the root (no branching)\n"
                  "  --ng        ng-neighbourhood size of the pricing (default 8)\n"
                  "  --out       write the best plan found to this file\n"
-                 "  --csv       print one line: instance,objective,fleet,start_vehicles,start_distance,root_bound,\n"
-                 "              root_seconds,lower_bound,upper_bound,optimal,nodes,open_nodes,columns,seconds,status\n";
+                 "  --csv       print one line: instance,objective,fleet,start_vehicles,start_distance,\n"
+                 "              root_bound_without_cuts,root_bound,cuts,root_seconds,lower_bound,upper_bound,optimal,\n"
+                 "              nodes,open_nodes,columns,seconds,status\n";
 }
 
 int cmd_info(std::span<const std::string_view> args) {
@@ -326,8 +327,9 @@ int cmd_bound(std::span<const std::string_view> args) {
         vrp::write_solution(out, *res.best, vrp::evaluate(inst, *res.best).distance);
     }
     if (csv) {
-        std::printf("%s,%s,%d,%d,%.4f,%.4f,%.3f,%.4f,%.4f,%d,%d,%d,%d,%.3f,%s\n", inst.name.c_str(), objective.c_str(),
-                    fleet, have_start ? start_eval.vehicles : 0, have_start ? start_eval.distance : 0.0, res.root_bound,
+        std::printf("%s,%s,%d,%d,%.4f,%.4f,%.4f,%d,%.3f,%.4f,%.4f,%d,%d,%d,%d,%.3f,%s\n", inst.name.c_str(),
+                    objective.c_str(), fleet, have_start ? start_eval.vehicles : 0,
+                    have_start ? start_eval.distance : 0.0, res.root_bound_without_cuts, res.root_bound, res.cuts,
                     res.root_seconds, res.lower_bound, res.upper_bound, res.optimal ? 1 : 0, res.nodes, res.open_nodes,
                     res.columns, res.seconds, res.status.c_str());
     } else {
@@ -337,6 +339,8 @@ int cmd_bound(std::span<const std::string_view> args) {
             std::printf("start plan    %d vehicles, %.2f distance\n", start_eval.vehicles, start_eval.distance);
         std::printf("root          bound %.3f (LP %.3f) after %.2f s, %d LP solves%s\n", res.root_bound, res.root_lp,
                     res.root_seconds, res.root_iterations, res.root_converged ? "" : ", not converged");
+        std::printf("cuts          %d subset-row cuts (bound before cuts %.3f)\n", res.cuts,
+                    res.root_bound_without_cuts);
         std::printf("lower bound   %.3f\n", res.lower_bound);
         std::printf("upper bound   %.3f\n", res.upper_bound);
         if (std::isfinite(res.upper_bound) && res.upper_bound > 0.0) {

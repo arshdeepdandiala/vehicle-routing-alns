@@ -287,6 +287,10 @@ BnpResult BranchAndPrice::run() {
     result.root_iterations = lp_solves_;
     result.root_lp = root_out.lp.objective;
     result.root_bound = root_out.bound;
+    if (options_.objective == BoundObjective::kDistance) {
+        result.root_bound = std::max(result.root_bound, 0.0);
+        result.root_bound_without_cuts = std::max(result.root_bound_without_cuts, 0.0);
+    }
     result.root_converged = root_out.status != CgStatus::kTimeLimit;
 
     if (options_.integer_heuristic_time > 0.0 && root_out.lp.optimal) {
@@ -344,7 +348,9 @@ BnpResult BranchAndPrice::run() {
 
     double lower = upper_bound_;
     for (const Node& node : frontier) lower = std::min(lower, node.bound);
-    if (options_.objective == BoundObjective::kVehicles) {
+    if (options_.objective == BoundObjective::kDistance) {
+        lower = std::max(lower, 0.0);  // before the first exact pricing the only bound is that distance is positive
+    } else {
         // The trucks must at least carry the total demand, a bound that holds even when the root times out.
         int demand = 0;
         for (int q : inst_.demand) demand += q;
@@ -355,7 +361,7 @@ BnpResult BranchAndPrice::run() {
     result.lower_bound = lower;
     result.upper_bound = upper_bound_;
     result.best = best_;
-    result.optimal = frontier.empty() && std::isfinite(upper_bound_);
+    result.optimal = std::isfinite(upper_bound_) && (frontier.empty() || lower >= upper_bound_ - 1e-9);
     result.nodes = nodes;
     result.open_nodes = static_cast<int>(frontier.size());
     result.columns = static_cast<int>(master_.routes().size());
@@ -363,6 +369,8 @@ BnpResult BranchAndPrice::run() {
     result.pricing_seconds = pricing_seconds_;
     if (result.optimal) {
         result.status = "optimal";
+        result.lower_bound = upper_bound_;
+        result.open_nodes = 0;
     } else if (frontier.empty()) {
         result.status = "infeasible";
     } else if (root_out.status == CgStatus::kTimeLimit) {
