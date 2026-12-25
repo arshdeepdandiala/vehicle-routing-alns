@@ -7,7 +7,8 @@ add_executable(
   test_segment.cpp
   test_construct.cpp
   test_local_search.cpp
-  test_alns.cpp)
+  test_alns.cpp
+  test_bnp.cpp)
 target_link_libraries(vrp_tests PRIVATE vrp vrp_options GTest::gtest_main)
 target_compile_definitions(
   vrp_tests PRIVATE VRP_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"

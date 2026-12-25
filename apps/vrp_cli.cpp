@@ -3,10 +3,13 @@
 //   vrp info <instance>
 //   vrp evaluate <instance> <solution> [--truncate]
 //   vrp solve <instance> [--method M] [--seed N] [--time S] [--iterations N] [--out file] [--history file] [--csv]
+//   vrp bound <instance> [--objective distance|vehicles] [--fleet K] [--time S] [--start file | --alns-time S]
+//             [--seed N] [--ng N] [--root-only] [--out file] [--csv] [--verbose]
 //
 // Exit codes: 0 success (feasible), 1 infeasible solution, 2 usage or input error.
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <exception>
 #include <fstream>
@@ -18,6 +21,7 @@
 #include <vector>
 
 #include "vrp/alns.hpp"
+#include "vrp/bnp.hpp"
 #include "vrp/construct.hpp"
 #include "vrp/evaluator.hpp"
 #include "vrp/instance.hpp"
@@ -36,6 +40,9 @@ void print_usage() {
                  "  vrp evaluate <instance> <solution> [--truncate]\n"
                  "  vrp solve <instance> [--method M] [--seed N] [--time S] [--iterations N] [--out file]\n"
                  "            [--history file] [--disable list] [--csv]\n"
+                 "  vrp bound <instance> [--objective distance|vehicles] [--fleet K] [--time S]\n"
+                 "            [--start file | --alns-time S] [--seed N] [--ng N] [--root-only] [--out file]\n"
+                 "            [--csv] [--verbose]\n"
                  "\n"
                  "  --truncate  truncate each arc to one decimal (CVRPLIB convention)\n"
                  "  --method    savings | i1 | savings-ls | i1-ls | alns (default alns)\n"
@@ -46,7 +53,18 @@ void print_usage() {
                  "  --disable   alns: comma-separated parts to switch off, for ablation: random, worst, shaw,\n"
                  "              route, greedy, regret-2, regret-3, fleet (the fleet phase), ls (local search)\n"
                  "  --out       write the routes to this file (CVRPLIB layout)\n"
-                 "  --csv       print one line: instance,method,seed,vehicles,distance,seconds,feasible\n";
+                 "  --csv       print one line: instance,method,seed,vehicles,distance,seconds,feasible\n"
+                 "\n"
+                 "  bound: branch-and-price lower bound (docs/branch-and-price.md)\n"
+                 "  --objective distance (default): least distance with at most K routes; vehicles: least routes\n"
+                 "  --fleet     K for the distance bound (default: the start plan's trucks)\n"
+                 "  --time      time limit in seconds for the branch-and-price (default 60)\n"
+                 "  --start     a plan to start from; otherwise the ALNS runs for --alns-time seconds (default 10)\n"
+                 "  --root-only stop after column generation at the root (no branching)\n"
+                 "  --ng        ng-neighbourhood size of the pricing (default 8)\n"
+                 "  --out       write the best plan found to this file\n"
+                 "  --csv       print one line: instance,objective,fleet,start_vehicles,start_distance,root_bound,\n"
+                 "              root_seconds,lower_bound,upper_bound,optimal,nodes,open_nodes,columns,seconds,status\n";
 }
 
 int cmd_info(std::span<const std::string_view> args) {
@@ -228,6 +246,110 @@ int cmd_solve(std::span<const std::string_view> args) {
     return eval.feasible ? 0 : kExitInfeasible;
 }
 
+// The ALNS of `vrp solve`, from Solomon I1 plus local search, as a starting plan for the bound.
+vrp::Solution alns_plan(const vrp::Instance& inst, double seconds, unsigned seed) {
+    vrp::RoutePlan plan(inst, vrp::solomon_i1_best(inst));
+    std::mt19937 rng(seed);
+    vrp::LocalSearch(inst).run(plan, rng);
+    vrp::AlnsOptions opt;
+    opt.seed = seed;
+    opt.time_limit = seconds;
+    return vrp::alns(inst, plan.to_solution(), opt).best;
+}
+
+int cmd_bound(std::span<const std::string_view> args) {
+    std::string instance_path;
+    std::string start_path;
+    std::string out_path;
+    std::string objective = "distance";
+    vrp::BnpOptions opt;
+    double alns_time = 10.0;
+    unsigned seed = 1;
+    bool csv = false;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const std::string_view arg = args[i];
+        const bool has_value = i + 1 < args.size();
+        if (arg == "--objective" && has_value) {
+            objective = args[++i];
+        } else if (arg == "--fleet" && has_value) {
+            opt.max_vehicles = std::stoi(std::string(args[++i]));
+        } else if (arg == "--time" && has_value) {
+            opt.time_limit = std::stod(std::string(args[++i]));
+        } else if (arg == "--start" && has_value) {
+            start_path = args[++i];
+        } else if (arg == "--alns-time" && has_value) {
+            alns_time = std::stod(std::string(args[++i]));
+        } else if (arg == "--seed" && has_value) {
+            seed = static_cast<unsigned>(std::stoul(std::string(args[++i])));
+        } else if (arg == "--ng" && has_value) {
+            opt.ng_size = std::stoi(std::string(args[++i]));
+        } else if (arg == "--out" && has_value) {
+            out_path = args[++i];
+        } else if (arg == "--root-only") {
+            opt.branching = false;
+        } else if (arg == "--csv") {
+            csv = true;
+        } else if (arg == "--verbose") {
+            opt.verbose = true;
+        } else if (instance_path.empty() && !arg.starts_with("--")) {
+            instance_path = arg;
+        } else {
+            print_usage();
+            return kExitUsage;
+        }
+    }
+    if (instance_path.empty() || (objective != "distance" && objective != "vehicles")) {
+        print_usage();
+        return kExitUsage;
+    }
+
+    const vrp::Instance inst = vrp::read_solomon_file(instance_path);
+    vrp::Solution start;
+    if (!start_path.empty()) {
+        start = vrp::read_solution_file(start_path);
+    } else if (alns_time > 0.0) {
+        start = alns_plan(inst, alns_time, seed);
+    }
+    const vrp::Evaluation start_eval = vrp::evaluate(inst, start);
+    const bool have_start = !start.routes.empty() && start_eval.feasible;
+    if (have_start) opt.incumbent = start;
+
+    opt.objective = objective == "distance" ? vrp::BoundObjective::kDistance : vrp::BoundObjective::kVehicles;
+    if (opt.objective == vrp::BoundObjective::kDistance && opt.max_vehicles == 0 && have_start) {
+        opt.max_vehicles = start_eval.vehicles;
+    }
+    const vrp::BnpResult res = vrp::branch_and_price(inst, opt);
+    const int fleet = opt.max_vehicles > 0 ? opt.max_vehicles : inst.fleet_size;
+
+    if (!out_path.empty() && res.best) {
+        std::ofstream out(out_path);
+        vrp::write_solution(out, *res.best, vrp::evaluate(inst, *res.best).distance);
+    }
+    if (csv) {
+        std::printf("%s,%s,%d,%d,%.4f,%.4f,%.3f,%.4f,%.4f,%d,%d,%d,%d,%.3f,%s\n", inst.name.c_str(), objective.c_str(),
+                    fleet, have_start ? start_eval.vehicles : 0, have_start ? start_eval.distance : 0.0, res.root_bound,
+                    res.root_seconds, res.lower_bound, res.upper_bound, res.optimal ? 1 : 0, res.nodes, res.open_nodes,
+                    res.columns, res.seconds, res.status.c_str());
+    } else {
+        std::printf("instance      %s\n", inst.name.c_str());
+        std::printf("objective     %s, at most %d routes\n", objective.c_str(), fleet);
+        if (have_start)
+            std::printf("start plan    %d vehicles, %.2f distance\n", start_eval.vehicles, start_eval.distance);
+        std::printf("root          bound %.3f (LP %.3f) after %.2f s, %d LP solves%s\n", res.root_bound, res.root_lp,
+                    res.root_seconds, res.root_iterations, res.root_converged ? "" : ", not converged");
+        std::printf("lower bound   %.3f\n", res.lower_bound);
+        std::printf("upper bound   %.3f\n", res.upper_bound);
+        if (std::isfinite(res.upper_bound) && res.upper_bound > 0.0) {
+            std::printf("gap           %.3f%%\n", 100.0 * (res.upper_bound - res.lower_bound) / res.upper_bound);
+        }
+        std::printf("status        %s\n", res.status.c_str());
+        std::printf("nodes         %d solved, %d open\n", res.nodes, res.open_nodes);
+        std::printf("columns       %d\n", res.columns);
+        std::printf("time          %.2f s (pricing %.2f s)\n", res.seconds, res.pricing_seconds);
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -243,6 +365,7 @@ int main(int argc, char** argv) {
         if (command == "info") return cmd_info(args);
         if (command == "evaluate") return cmd_evaluate(args);
         if (command == "solve") return cmd_solve(args);
+        if (command == "bound") return cmd_bound(args);
     } catch (const std::exception& e) {
         std::cerr << "error: " << e.what() << '\n';
         return kExitUsage;
