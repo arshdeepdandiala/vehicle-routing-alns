@@ -256,9 +256,33 @@ BnpResult BranchAndPrice::run() {
         for (const Route& route : options_.incumbent->routes) master_.add_route(route);
     }
 
-    // Root node
+    // Root node: column generation, then rounds of subset-row cuts while they still move the bound.
     Node root{{}, 0, fleet_, -kInfinity, 0};
-    const CgOutcome root_out = column_generation(make_filter(inst_.num_nodes(), {}), 0, fleet_, -kInfinity);
+    const ArcFilter root_filter = make_filter(inst_.num_nodes(), {});
+    CgOutcome root_out = column_generation(root_filter, 0, fleet_, -kInfinity);
+    result.root_bound_without_cuts = root_out.bound;
+    std::vector<std::array<int, 3>> cuts;
+    int stalled = 0;
+    for (int round = 0; round < options_.cut_rounds && root_out.status == CgStatus::kConverged; ++round) {
+        const int room = std::min(options_.cuts_per_round, options_.max_cuts - static_cast<int>(cuts.size()));
+        if (room <= 0) break;
+        const auto found =
+            separate_subset_rows(master_.routes(), root_out.lp.lambda, n, options_.min_violation, room, cuts);
+        if (found.empty()) break;
+        for (const auto& cut : found) {
+            master_.add_subset_row(cut);
+            cuts.push_back(cut);
+        }
+        const double before = root_out.lp.objective;
+        root_out = column_generation(root_filter, 0, fleet_, root_out.bound);
+        if (options_.verbose) {
+            std::fprintf(stderr, "cut round %d: %zu cuts, LP %.3f -> %.3f, bound %.3f, t %.1f\n", round + 1,
+                         cuts.size(), before, root_out.lp.objective, root_out.bound, seconds_since(start_));
+        }
+        stalled = root_out.lp.objective - before < 1e-4 * std::max(1.0, std::abs(before)) ? stalled + 1 : 0;
+        if (stalled >= 2) break;
+    }
+    result.cuts = static_cast<int>(cuts.size());
     result.root_seconds = seconds_since(start_);
     result.root_iterations = lp_solves_;
     result.root_lp = root_out.lp.objective;
@@ -320,7 +344,13 @@ BnpResult BranchAndPrice::run() {
 
     double lower = upper_bound_;
     for (const Node& node : frontier) lower = std::min(lower, node.bound);
-    if (options_.objective == BoundObjective::kVehicles && std::isfinite(lower)) lower = std::ceil(lower - 1e-6);
+    if (options_.objective == BoundObjective::kVehicles) {
+        // The trucks must at least carry the total demand, a bound that holds even when the root times out.
+        int demand = 0;
+        for (int q : inst_.demand) demand += q;
+        const double capacity_bound = std::ceil(static_cast<double>(demand) / static_cast<double>(inst_.capacity));
+        lower = std::max(std::ceil(lower - 1e-6), std::min(capacity_bound, upper_bound_));
+    }
 
     result.lower_bound = lower;
     result.upper_bound = upper_bound_;
@@ -344,6 +374,71 @@ BnpResult BranchAndPrice::run() {
 }
 
 }  // namespace
+
+std::vector<std::array<int, 3>> separate_subset_rows(const std::vector<Route>& routes,
+                                                     const std::vector<double>& lambda, int num_customers,
+                                                     double min_violation, int max_cuts,
+                                                     const std::vector<std::array<int, 3>>& existing) {
+    // Visit counts of the routes in the LP solution, stored customer-major so the inner loop runs along memory.
+    std::vector<std::size_t> used;
+    for (std::size_t r = 0; r < routes.size(); ++r) {
+        if (lambda[r] > 1e-6) used.push_back(r);
+    }
+    const std::size_t m = used.size();
+    const auto nodes = static_cast<std::size_t>(num_customers) + 1;
+    std::vector<int> count(nodes * m, 0);
+    std::vector<double> weight(m);
+    std::vector<char> fractional(nodes, 0);
+    for (std::size_t u = 0; u < m; ++u) {
+        weight[u] = lambda[used[u]];
+        const bool frac = weight[u] < 1.0 - 1e-6;
+        for (int c : routes[used[u]]) {
+            ++count[static_cast<std::size_t>(c) * m + u];
+            if (frac) fractional[static_cast<std::size_t>(c)] = 1;
+        }
+    }
+    // A cut can only be violated through fractional routes, so only their customers are candidates.
+    std::vector<int> candidates;
+    for (int c = 1; c <= num_customers; ++c) {
+        if (fractional[static_cast<std::size_t>(c)] != 0) candidates.push_back(c);
+    }
+
+    std::vector<std::pair<double, std::array<int, 3>>> violated;
+    std::vector<int> pair_count(m);
+    for (std::size_t a = 0; a < candidates.size(); ++a) {
+        const int* ci = &count[static_cast<std::size_t>(candidates[a]) * m];
+        for (std::size_t b = a + 1; b < candidates.size(); ++b) {
+            const int* cj = &count[static_cast<std::size_t>(candidates[b]) * m];
+            bool any = false;
+            for (std::size_t u = 0; u < m; ++u) {
+                pair_count[u] = ci[u] + cj[u];
+                any = any || pair_count[u] > 0;
+            }
+            if (!any) continue;
+            for (std::size_t c = b + 1; c < candidates.size(); ++c) {
+                const int* ck = &count[static_cast<std::size_t>(candidates[c]) * m];
+                double lhs = 0.0;
+                for (std::size_t u = 0; u < m; ++u) lhs += static_cast<double>((pair_count[u] + ck[u]) / 2) * weight[u];
+                if (lhs > 1.0 + min_violation) {
+                    violated.push_back({lhs, {candidates[a], candidates[b], candidates[c]}});
+                }
+            }
+        }
+    }
+    std::sort(violated.begin(), violated.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
+
+    std::vector<std::array<int, 3>> chosen;
+    std::vector<int> uses(nodes, 0);
+    for (const auto& [lhs, cut] : violated) {
+        if (static_cast<int>(chosen.size()) >= max_cuts) break;
+        if (std::find(existing.begin(), existing.end(), cut) != existing.end()) continue;
+        if (std::any_of(cut.begin(), cut.end(), [&](int c) { return uses[static_cast<std::size_t>(c)] >= 5; }))
+            continue;
+        for (int c : cut) ++uses[static_cast<std::size_t>(c)];
+        chosen.push_back(cut);
+    }
+    return chosen;
+}
 
 Solution remove_repeat_visits(const std::vector<Route>& routes, int num_customers) {
     std::vector<char> seen(static_cast<std::size_t>(num_customers) + 1, 0);

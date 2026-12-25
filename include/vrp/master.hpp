@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <set>
 #include <vector>
@@ -18,6 +19,7 @@ namespace vrp {
 ///   min  sum_r cost_r lambda_r + M (sum_i art_i + art_K)
 ///   s.t. sum_r a_ir lambda_r + art_i >= 1                  for every customer i   (dual pi_i >= 0)
 ///        K_min <= sum_r lambda_r + art_K <= K_max                                 (dual mu)
+///        sum_r floor(|S cap r| / 2) lambda_r <= 1          for every subset-row cut S   (dual sigma_S <= 0)
 ///        lambda, art >= 0
 ///
 /// a_ir counts the visits of route r to i (ng-routes may visit twice). The artificial columns art keep every
@@ -34,6 +36,13 @@ public:
 
     /// Adds a route as a column unless it is already there. Returns true if it was added.
     bool add_route(const Route& route);
+
+    /// Adds the subset-row cut on three customers as a new row, with coefficients for the routes already there.
+    void add_subset_row(const std::array<int, 3>& customers);
+    [[nodiscard]] int num_subset_rows() const { return static_cast<int>(cuts_.size()); }
+
+    /// floor(|S cap route| / 2), counting repeated visits.
+    [[nodiscard]] static int subset_row_coefficient(const std::array<int, 3>& customers, const Route& route);
 
     /// Applies a branch-and-bound node: columns that use a forbidden arc get upper bound 0, and the fleet row
     /// gets [min_vehicles, max_vehicles].
@@ -63,6 +72,7 @@ private:
     std::vector<Route> routes_;
     std::vector<double> costs_;
     std::set<Route> known_;
+    std::vector<std::array<int, 3>> cuts_;
     int first_route_column_;
 };
 

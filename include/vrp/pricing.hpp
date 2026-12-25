@@ -35,12 +35,25 @@ struct ColumnCost {
     double per_route = 0.0;
 };
 
-/// Dual values of the restricted master LP: pi_i for each customer's cover row (index 0 unused) and mu for the
-/// fleet row. The reduced cost of a route r is  cost(r) - sum_i a_ir pi_i - mu.
+/// A subset-row cut on three customers S (Jepsen et al. 2008): sum_r floor(|S cap r| / 2) lambda_r <= 1, i.e. at most
+/// one route in the plan visits two of the three. `dual` is its LP dual, sigma_S <= 0.
+struct SubsetRowDual {
+    std::array<int, 3> customers{};
+    double dual = 0.0;
+};
+
+/// Dual values of the restricted master LP: pi_i for each customer's cover row (index 0 unused), mu for the fleet
+/// row and sigma_S for each subset-row cut. The reduced cost of a route r is
+///   cost(r) - sum_i a_ir pi_i - mu - sum_S floor(|S cap r| / 2) sigma_S.
 struct PricingDuals {
     std::vector<double> customer;
     double fleet = 0.0;
+    std::vector<SubsetRowDual> subset_rows;
 };
+
+/// At most this many subset-row cuts with a non-zero dual are priced exactly; weaker ones beyond it are ignored, which
+/// only makes the pricing optimistic (a lower reduced cost), so bounds stay valid.
+inline constexpr int kMaxPricedCuts = 256;
 
 struct PricingOptions {
     /// Heuristic mode keeps only each node's `heuristic_arcs` cheapest outgoing arcs (by reduced cost), ignores

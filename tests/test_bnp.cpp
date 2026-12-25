@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -162,6 +163,35 @@ TEST(Pricing, NgRelaxationNeverPricesHigherThanElementary) {
     }
 }
 
+TEST(Pricing, SubsetRowDualsArePricedExactly) {
+    const Instance inst = first_customers(test::fixture("r101"), 11, 25);
+    const std::vector<Route> routes = all_routes(inst);
+    const Pricer pricer(inst, inst.num_customers());
+    std::mt19937 rng(11);
+    std::uniform_int_distribution<int> customer(1, inst.num_customers());
+    std::uniform_real_distribution<double> u(0.0, 1.0);
+    for (int trial = 0; trial < 20; ++trial) {
+        PricingDuals duals = random_duals(inst, rng, 3.0);
+        for (int k = 0; k < 6; ++k) {
+            std::array<int, 3> s{customer(rng), customer(rng), customer(rng)};
+            if (s[0] == s[1] || s[1] == s[2] || s[0] == s[2]) continue;
+            duals.subset_rows.push_back(SubsetRowDual{s, -20.0 * u(rng)});
+        }
+        const ColumnCost cost{1.0, 0.0};
+        double best = kInf;
+        for (const Route& r : routes) {
+            double rc = reduced_cost(inst, r, duals, cost);
+            for (const auto& cut : duals.subset_rows) {
+                rc -= cut.dual * MasterProblem::subset_row_coefficient(cut.customers, r);
+            }
+            best = std::min(best, rc);
+        }
+        const PricingResult res = pricer.solve(duals, cost, ArcFilter(inst.num_nodes()), {});
+        ASSERT_TRUE(res.complete);
+        EXPECT_NEAR(res.min_reduced_cost, best, 1e-6) << "trial " << trial;
+    }
+}
+
 TEST(Pricing, RespectsForbiddenArcs) {
     const Instance inst = first_customers(test::fixture("r101"), 12, 25);
     const Pricer pricer(inst, 8);
@@ -211,6 +241,17 @@ TEST(Master, DualsPriceTheBasisAtZero) {
     }
 }
 
+TEST(BranchAndPrice, SubsetRowSeparationFindsTheViolatedTriple) {
+    // Three routes at 1/2 that each visit two of {1, 2, 3}: the left-hand side is 3/2 > 1.
+    const std::vector<Route> routes{{1, 2}, {2, 3}, {3, 1}, {4}};
+    const std::vector<double> lambda{0.5, 0.5, 0.5, 1.0};
+    const auto cuts = separate_subset_rows(routes, lambda, 4, 0.05, 10, {});
+    ASSERT_EQ(cuts.size(), 1U);
+    EXPECT_EQ(cuts[0], (std::array<int, 3>{1, 2, 3}));
+    EXPECT_TRUE(separate_subset_rows(routes, lambda, 4, 0.05, 10, cuts).empty());  // already known
+    EXPECT_TRUE(separate_subset_rows(routes, lambda, 4, 0.6, 10, {}).empty());     // not violated enough
+}
+
 TEST(BranchAndPrice, RemoveRepeatVisitsKeepsFirstVisit) {
     const Solution plan = remove_repeat_visits({{1, 2, 1}, {2, 3}, {2}}, 3);
     ASSERT_EQ(plan.routes.size(), 2U);
@@ -240,6 +281,21 @@ TEST_P(SmallInstances, DistanceBoundMatchesBruteForceOptimum) {
         EXPECT_LE(eval.vehicles, fleet);
         EXPECT_NEAR(eval.distance, expected, 1e-6);
     }
+}
+
+TEST_P(SmallInstances, SameOptimumWithAndWithoutCuts) {
+    const Instance inst = first_customers(test::fixture(GetParam()), 12, 25);
+    BnpOptions with_cuts;
+    with_cuts.time_limit = 30.0;
+    with_cuts.min_violation = 0.01;
+    BnpOptions without = with_cuts;
+    without.cut_rounds = 0;
+    const BnpResult a = branch_and_price(inst, with_cuts);
+    const BnpResult b = branch_and_price(inst, without);
+    ASSERT_TRUE(a.optimal && b.optimal);
+    EXPECT_NEAR(a.lower_bound, b.lower_bound, 1e-6);
+    EXPECT_EQ(b.cuts, 0);
+    EXPECT_GE(a.root_bound + 1e-6, b.root_bound);  // cuts never weaken the root
 }
 
 TEST_P(SmallInstances, FleetBoundMatchesBruteForce) {

@@ -57,11 +57,35 @@ double MasterProblem::route_cost(const Route& route) const {
     return cost_.per_route + cost_.per_distance * distance;
 }
 
+int MasterProblem::subset_row_coefficient(const std::array<int, 3>& customers, const Route& route) {
+    int visits = 0;
+    for (int c : route) visits += static_cast<int>(c == customers[0] || c == customers[1] || c == customers[2]);
+    return visits / 2;
+}
+
+void MasterProblem::add_subset_row(const std::array<int, 3>& customers) {
+    std::vector<HighsInt> index;
+    std::vector<double> value;
+    for (std::size_t r = 0; r < routes_.size(); ++r) {
+        const int coefficient = subset_row_coefficient(customers, routes_[r]);
+        if (coefficient == 0) continue;
+        index.push_back(first_route_column_ + static_cast<HighsInt>(r));
+        value.push_back(coefficient);
+    }
+    highs_->addRow(-kInf, 1.0, static_cast<HighsInt>(index.size()), index.data(), value.data());
+    cuts_.push_back(customers);
+}
+
 bool MasterProblem::add_route(const Route& route) {
     if (route.empty() || !known_.insert(route).second) return false;
     std::map<HighsInt, double> visits;
     for (int customer : route) visits[customer - 1] += 1.0;
-    visits[instance_.num_customers()] = 1.0;  // the fleet row
+    const int n = instance_.num_customers();
+    visits[n] = 1.0;  // the fleet row
+    for (std::size_t k = 0; k < cuts_.size(); ++k) {
+        const int coefficient = subset_row_coefficient(cuts_[k], route);
+        if (coefficient > 0) visits[n + 1 + static_cast<HighsInt>(k)] = coefficient;
+    }
     std::vector<HighsInt> index;
     std::vector<double> value;
     for (const auto& [row, count] : visits) {
@@ -100,6 +124,10 @@ MasterProblem::LpSolution MasterProblem::solve() {
     for (int i = 1; i <= n; ++i)
         out.duals.customer[static_cast<std::size_t>(i)] = sol.row_dual[static_cast<std::size_t>(i - 1)];
     out.duals.fleet = sol.row_dual[static_cast<std::size_t>(n)];
+    out.duals.subset_rows.resize(cuts_.size());
+    for (std::size_t k = 0; k < cuts_.size(); ++k) {
+        out.duals.subset_rows[k] = SubsetRowDual{cuts_[k], sol.row_dual[static_cast<std::size_t>(n) + 1 + k]};
+    }
     return out;
 }
 
