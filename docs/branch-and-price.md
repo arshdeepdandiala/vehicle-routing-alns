@@ -156,7 +156,9 @@ lies in some leaf of the tree, so the smallest leaf bound is still a lower bound
   the best reduced cost over an enumeration of every feasible route (with and without cut duals), the ng
   relaxation never prices higher than the elementary one, and the branch-and-price optimum equals a set-
   partitioning dynamic program over all customer subsets, for several fleet limits and both objectives. All under
-  AddressSanitizer and UndefinedBehaviorSanitizer.
+  AddressSanitizer and UndefinedBehaviorSanitizer. The test presets set `detect_container_overflow=0`: on macOS,
+  libc++ annotates vectors in our instrumented code, HiGHS is built without the sanitizer, and its presolve then
+  trips a known false positive (AddressSanitizer wiki, "ContainerOverflow").
 
 ## 7. Results in brief
 
