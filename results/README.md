@@ -222,3 +222,116 @@ The segment check is 6 to 14 times faster here, and the gap grows with route len
 customers) gain the most, R101's (about 5) the least. Timings on a shared cloud machine move by about 30% between
 runs, so read the ratios rather than the nanoseconds. A full local search from the I1 start takes 1 to 4 ms and
 evaluates 10 to 25 million moves per second.
+
+## v1.1: branch-and-price lower bounds
+
+One pass over the 56 instances, 3 in parallel on a shared 4-core cloud machine (about 60 minutes):
+
+```bash
+python3 scripts/run_bounds.py --jobs 3              # writes results/bounds.csv and prints the tables below
+python3 scripts/run_bounds.py --summary-only        # the tables again, from the committed CSV
+```
+
+Per instance: a 10-second ALNS plan (seed 1) is the starting plan, then `vrp bound --objective vehicles --time 60` and
+`vrp bound --fleet K --time 120` with K the best-known fleet. Every bound was checked against the SINTEF table: none
+is above a published plan. Method and reasoning: [`docs/branch-and-price.md`](../docs/branch-and-price.md). Time
+limits are wall clock on a contended machine, so an instance near its limit may close or not from one run to the next.
+
+### Fleet: can any plan use fewer trucks than the best-known?
+
+| Class | Instances | Best-known trucks | Fleet lower bound | Best-known fleet proven minimal |
+|---|---|---|---|---|
+| C1 | 9 | 90 | 90 | 9/9 |
+| C2 | 8 | 24 | 24 | 8/8 |
+| R1 | 12 | 143 | 134 | 4/12 |
+| R2 | 11 | 30 | 23 | 4/11 |
+| RC1 | 8 | 92 | 88 | 4/8 |
+| RC2 | 8 | 26 | 17 | 0/8 |
+| All | 56 | 405 | 376 | 29/56 |
+
+### Distance with the best-known number of trucks
+
+Root finished: column generation and the cut rounds ended inside the time limit. Root gaps are (best plan - root bound) / best plan over those instances, before and after the subset-row cuts. Gap left: between the best plan known (ours or SINTEF's) and the final bound, over instances with a bound. ALNS gap: mean over the 30-second runs that use the best-known fleet, to the bound.
+
+| Class | Instances | Root finished | Proven optimal | Root gap, no cuts | Root gap, cuts | Gap left | ALNS 30 s gap | Best-known gap |
+|---|---|---|---|---|---|---|---|---|
+| C1 | 9 | 9 | 9 | 0.00% | 0.00% | -0.00% | 0.00% | 0.00% |
+| C2 | 8 | 4 | 4 | 0.00% | 0.00% | 2.38% | 2.63% | 2.63% |
+| R1 | 12 | 8 | 4 | 1.38% | 0.60% | 0.70% | 1.15% | 0.72% |
+| R2 | 11 | 0 | 0 | n/a | n/a | 12.78% | 15.81% | 15.23% |
+| RC1 | 8 | 3 | 3 | 6.34% | 0.01% | 1.08% | 1.76% | 1.12% |
+| RC2 | 8 | 0 | 0 | n/a | n/a | 8.35% | 10.26% | 9.25% |
+| All | 56 | 24 | 20 | 1.25% | 0.20% | 2.13% | 2.82% | 2.38% |
+
+### The ALNS against proven optima
+
+Instances where the branch-and-price proved the optimal distance at the best-known fleet. ALNS: the 30-second runs with that fleet (5 seeds per instance).
+
+| Class | Proven optimal | ALNS runs at the fleet | Runs at the optimum (within 0.01) | Mean ALNS gap | Worst ALNS gap |
+|---|---|---|---|---|---|
+| C1 | 9 | 45 | 45 | 0.00% | 0.00% |
+| C2 | 4 | 20 | 20 | 0.00% | 0.00% |
+| R1 | 4 | 20 | 16 | 0.05% | 0.27% |
+| RC1 | 3 | 8 | 6 | 0.01% | 0.03% |
+| All | 20 | 93 | 87 | 0.01% | 0.27% |
+
+### Per instance (distance bound)
+
+| Instance | Trucks | Root bound | Lower bound | Best plan | SINTEF | Status | Seconds |
+|---|---|---|---|---|---|---|---|
+| C101 | 10 | 828.94 | 828.94 | 828.94 | 828.94 | optimal | 0 |
+| C102 | 10 | 828.94 | 828.94 | 828.94 | 828.94 | optimal | 1 |
+| C103 | 10 | 828.06 | 828.06 | 828.06 | 828.06 | optimal | 2 |
+| C104 | 10 | 824.78 | 824.78 | 824.78 | 824.78 | optimal | 18 |
+| C105 | 10 | 828.94 | 828.94 | 828.94 | 828.94 | optimal | 0 |
+| C106 | 10 | 828.94 | 828.94 | 828.94 | 828.94 | optimal | 1 |
+| C107 | 10 | 828.94 | 828.94 | 828.94 | 828.94 | optimal | 1 |
+| C108 | 10 | 828.94 | 828.94 | 828.94 | 828.94 | optimal | 1 |
+| C109 | 10 | 828.94 | 828.94 | 828.94 | 828.94 | optimal | 2 |
+| C201 | 3 | 591.56 | 591.56 | 591.56 | 591.56 | optimal | 19 |
+| C202 | 3 | - | 588.05 | 591.56 | 591.56 | root time limit | 120 |
+| C203 | 3 | - | 521.69 | 591.17 | 591.17 | root time limit | 120 |
+| C204 | 3 | - | none | 590.60 | 590.60 | root time limit | 120 |
+| C205 | 3 | 588.88 | 588.88 | 588.88 | 588.88 | optimal | 81 |
+| C206 | 3 | 588.49 | 588.49 | 588.49 | 588.49 | optimal | 116 |
+| C207 | 3 | 588.29 | 588.29 | 588.29 | 588.29 | optimal | 63 |
+| C208 | 3 | - | 563.01 | 588.32 | 588.32 | root time limit | 120 |
+| R101 | 19 | 1650.80 | 1650.80 | 1650.80 | 1650.80 | optimal | 1 |
+| R102 | 17 | 1486.12 | 1486.12 | 1486.12 | 1486.12 | optimal | 0 |
+| R103 | 13 | 1292.65 | 1292.68 | 1292.68 | 1292.68 | optimal | 21 |
+| R104 | 9 | - | none | - | 1007.31 | root time limit | 120 |
+| R105 | 14 | 1375.29 | 1377.11 | 1377.11 | 1377.11 | optimal | 12 |
+| R106 | 12 | 1249.68 | 1251.95 | 1253.10 | 1252.03 | time limit | 120 |
+| R107 | 10 | 1097.35 | 1097.35 | 1117.55 | 1104.66 | time limit | 120 |
+| R108 | 9 | - | 934.90 | 984.66 | 960.88 | root time limit | 120 |
+| R109 | 11 | 1178.13 | 1179.00 | 1199.79 | 1194.73 | time limit | 120 |
+| R110 | 10 | - | 1098.01 | - | 1118.84 | root time limit | 120 |
+| R111 | 10 | 1091.61 | 1091.61 | 1100.29 | 1096.73 | time limit | 120 |
+| R112 | 9 | - | none | - | 982.14 | root time limit | 120 |
+| R201 | 4 | - | 1014.74 | 1261.58 | 1252.37 | root time limit | 120 |
+| R202 | 3 | - | none | 1199.17 | 1191.70 | root time limit | 120 |
+| R203 | 3 | - | none | 962.69 | 939.50 | root time limit | 120 |
+| R204 | 2 | - | none | 845.29 | 825.52 | root time limit | 120 |
+| R205 | 3 | - | 929.00 | 1065.05 | 994.43 | root time limit | 120 |
+| R206 | 3 | - | none | 960.72 | 906.14 | root time limit | 120 |
+| R207 | 2 | - | none | 909.20 | 890.61 | root time limit | 120 |
+| R208 | 2 | - | none | 735.20 | 726.82 | root time limit | 120 |
+| R209 | 3 | - | none | 930.93 | 909.16 | root time limit | 120 |
+| R210 | 3 | - | none | 983.44 | 939.37 | root time limit | 120 |
+| R211 | 2 | - | none | - | 885.71 | root time limit | 120 |
+| RC101 | 14 | 1696.34 | 1696.95 | 1696.95 | 1696.95 | optimal | 6 |
+| RC102 | 12 | 1554.75 | 1554.75 | 1554.75 | 1554.75 | optimal | 51 |
+| RC103 | 11 | - | 1254.84 | 1264.59 | 1261.67 | root time limit | 120 |
+| RC104 | 10 | - | 1109.49 | 1160.60 | 1135.48 | root time limit | 120 |
+| RC105 | 13 | 1629.44 | 1629.44 | 1629.44 | 1629.44 | optimal | 8 |
+| RC106 | 11 | 1422.07 | 1422.07 | - | 1424.73 | time limit | 120 |
+| RC107 | 11 | - | 1216.82 | 1240.57 | 1230.48 | root time limit | 120 |
+| RC108 | 10 | - | 1088.33 | 1155.14 | 1139.82 | root time limit | 120 |
+| RC201 | 4 | - | 1346.75 | 1446.65 | 1406.94 | root time limit | 120 |
+| RC202 | 3 | - | none | 1425.00 | 1365.65 | root time limit | 120 |
+| RC203 | 3 | - | none | 1066.37 | 1049.62 | root time limit | 120 |
+| RC204 | 3 | - | none | 855.82 | 798.46 | root time limit | 120 |
+| RC205 | 4 | - | 1189.98 | 1329.33 | 1297.65 | root time limit | 120 |
+| RC206 | 3 | - | 1003.50 | 1153.61 | 1146.32 | root time limit | 120 |
+| RC207 | 3 | - | none | 1124.03 | 1061.14 | root time limit | 120 |
+| RC208 | 3 | - | none | 845.21 | 828.14 | root time limit | 120 |

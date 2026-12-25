@@ -31,6 +31,22 @@ jobs:
       - name: CLI smoke test
         run: build/ci/vrp evaluate data/solomon/instances/c101.txt tests/data/c101.sintef.sol
 
+  macos:
+    name: macOS / Apple Clang
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Ninja
+        run: brew install ninja
+      - name: Get Solomon benchmark data
+        run: data/get_solomon.sh
+      - name: Configure
+        run: cmake --preset ci
+      - name: Build
+        run: cmake --build --preset ci
+      - name: Test
+        run: ctest --preset ci
+
   release:
     name: release / benchmarks
     runs-on: ubuntu-24.04
@@ -54,6 +70,12 @@ jobs:
         run: python3 scripts/run_experiments.py --ablation --time 1 --instances r101 --out /tmp/ablation.csv
       - name: Charts from the committed results
         run: python3 scripts/plots.py --ortools results/ortools_30s.csv --outdir /tmp
+      - name: Branch-and-price smoke run (proves R101 optimal at 19 trucks)
+        run: build/release/vrp bound data/solomon/instances/r101.txt --fleet 19 --alns-time 1 --time 30
+      - name: Bounds script smoke run and summary of the committed bounds
+        run: >-
+          python3 scripts/run_bounds.py --instances c101 --alns-time 1 --fleet-time 5 --distance-time 5
+          --out /tmp/bounds.csv && python3 scripts/run_bounds.py --summary-only
       - name: OR-Tools baseline smoke run (1 s on two instances)
         run: pip install -r scripts/requirements.txt && python3 scripts/ortools_baseline.py --time 1 --instances c101,r101 --out /tmp/ortools.csv
 

@@ -12,6 +12,10 @@ to the best published routes and to Google OR-Tools in the same time, and which 
 > instances, against **405** in the best published solutions and **436 for Google OR-Tools** at the same time limit.
 > On the mean of 5 seeds it is at least as good as OR-Tools on every instance, and it needs 0.82 fewer trucks and 55 fewer km a day than a
 > good construction heuristic: about **$83,000 a year** at stated, generic costs.
+>
+> **v1.1, how far from optimal:** a branch-and-price written for this repo proves **20 of the 56 instances optimal**
+> and the best-known fleet **minimal on 29**. On the 20 proven optima, **87 of 93** ALNS runs reach the optimum and
+> the worst is **0.27%** above it. The wide-window instances are still out of its reach (section 4.5).
 
 ## 1. Business problem
 
@@ -114,10 +118,15 @@ the repo writes the search itself, in C++, fast enough to run thousands of moves
   good solutions get picked more often, and simulated annealing decides which new solutions to keep. The first half
   of the time is a fleet phase: take out the smallest route and search with one truck fewer until every customer fits
   again.
+- **Branch-and-price lower bounds (v1.1).** Column generation over whole routes with HiGHS as the LP solver, a
+  labelling algorithm for the pricing (ng-routes), subset-row cuts at the root, and branching on the number of trucks
+  and then on arcs. It proves how far any plan can still be from optimal. Design and reasoning:
+  [`docs/branch-and-price.md`](docs/branch-and-price.md).
 - **OR-Tools baseline.** OR-Tools 9.15 routing solver (parallel cheapest insertion, then guided local search) with the
   same fleet-first objective, from a Python script; its solutions go through the same `vrp evaluate` check.
-- **Quality.** 65 GoogleTest tests under AddressSanitizer and UndefinedBehaviorSanitizer with GCC and Clang, clang-format
-  and Google Benchmark in CI.
+- **Quality.** 87 GoogleTest tests under AddressSanitizer and UndefinedBehaviorSanitizer with GCC, Clang and Apple
+  Clang, clang-format and Google Benchmark in CI. The branch-and-price is tested against brute force: every route
+  enumerated for the pricing, and a set-partitioning dynamic program over all customer subsets for the optimum.
 
 ## 4. Results
 
@@ -162,6 +171,37 @@ The savings rule is weak on time windows (13.2 trucks a day where 7.3 are enough
 the fair headline is the middle row. Read as days, the type-2 instances are long (their horizons run to 1,000 to
 3,400 time units), but most of the trucks saved come from the type-1 classes R1 and RC1, so the middle row holds up.
 
+### 4.5 How far from optimal: branch-and-price lower bounds
+
+The table above compares the ALNS with the best *published* plans, which are themselves heuristic for most
+instances. A lower bound answers the real question: how much better could any plan be? `vrp bound` computes two,
+starting from a 10-second ALNS plan: the fewest trucks any plan needs (60 s), and the shortest distance with the
+best-known number of trucks (120 s). Full tables, per instance: [`results/README.md`](results/README.md#v11-branch-and-price-lower-bounds).
+
+| Class | Instances | Fleet proven minimal | Distance proven optimal | Root gap without cuts → with cuts* | Gap left to the bound† |
+|---|---|---|---|---|---|
+| C1 | 9 | 9 | 9 | 0.00% → 0.00% | 0.00% |
+| C2 | 8 | 8 | 4 | 0.00% → 0.00% | 2.38% |
+| R1 | 12 | 4 | 4 | 1.38% → 0.60% | 0.70% |
+| R2 | 11 | 4 | 0 | root does not finish | 12.8% (weak bound) |
+| RC1 | 8 | 4 | 3 | 6.34% → 0.01% | 1.08% |
+| RC2 | 8 | 0 | 0 | root does not finish | 8.4% (weak bound) |
+| **All** | **56** | **29** | **20** | **1.25% → 0.20%** | |
+
+*Over the 24 instances whose root finished. †Between the best plan known (ours or SINTEF's) and the final bound,
+over the instances with a bound.
+
+- **Where it proves optimality, the ALNS is already there.** On the 20 proven optima, 87 of the 93 thirty-second
+  ALNS runs with the right fleet reach the optimum; the mean gap is 0.01% and the worst 0.27% (R1). Every proven
+  optimum equals the SINTEF best-known value, so those published plans are optimal at their fleet too.
+- **Subset-row cuts make the difference on tight windows.** They cut the root gap from 1.25% to 0.20%; on RC1, from
+  6.3% to almost nothing, which is what lets RC101, RC102 and RC105 close in under a minute.
+- **On R1 and RC1 the rest is a real but small gap.** Where bounds exist the best plans are 0.7% (R1) and 1.1% (RC1)
+  above them: an upper limit on what a better search could still save there.
+- **Wide windows (type 2) are where it fails.** Routes there have 30 to 100 stops, and the labelling does not finish
+  the root in 120 seconds on any R2 or RC2 instance; their bounds are weak or missing, and the 8 to 13% gaps say
+  more about the bound than about the plans. Section 7 of the design doc lists what would fix it.
+
 ## 5. Sensitivity and scenario analysis
 
 **Time and seeds.** Most trucks go in the first 2 seconds (456 to 410.6 on average); the last 28 seconds remove less
@@ -203,6 +243,9 @@ Almost all of the saving is trucks, so the truck cost drives the answer.
 - OR-Tools ran with one standard setting. Tuned settings or more time would likely close part of the gap.
 - Timings come from a shared 4-core cloud machine and move by about 30% between runs; read the trucks and distances,
   not the milliseconds.
+- The branch-and-price proves optimality on 20 instances and gives no useful bound on the wide-window classes R2 and
+  RC2: its forward labelling is too slow when routes have dozens of stops. Bidirectional labelling, completion
+  bounds and limited-memory cuts are the known fixes ([`docs/branch-and-price.md`](docs/branch-and-price.md#8-limitations)).
 - Next steps: the Gehring–Homberger instances (200 to 1,000 customers) as a scale test, and a cost-based objective.
 
 ## 7. How to run
@@ -212,11 +255,12 @@ git clone https://github.com/arshdeepdandiala/vehicle-routing-alns
 cd vehicle-routing-alns
 data/get_solomon.sh                     # 56 Solomon instances + SINTEF best-known solutions, checksummed
 
-cmake --preset dev && cmake --build --preset dev && ctest --preset dev     # Debug + sanitizers, 65 tests
+cmake --preset dev && cmake --build --preset dev && ctest --preset dev     # Debug + sanitizers, 87 tests
 cmake --preset release && cmake --build --preset release                   # optimised build
 
 build/release/vrp solve data/solomon/instances/r101.txt --time 10 --out r101.sol
 build/release/vrp evaluate data/solomon/instances/r101.txt r101.sol
+build/release/vrp bound data/solomon/instances/r101.txt --start r101.sol    # lower bound; R101 is proven optimal
 
 # Experiments (52 minutes on 4 cores in all; exact commands in results/README.md)
 python3 scripts/run_construction.py                                   # construction baselines
@@ -224,12 +268,14 @@ python3 scripts/run_experiments.py --methods alns --seeds 5 --time 30 --history 
 pip install -r scripts/requirements.txt && python3 scripts/ortools_baseline.py --time 30
 python3 scripts/plots.py --ortools results/ortools_30s.csv            # the two charts
 build/release/bench/vrp_bench                                         # move-check benchmarks
+python3 scripts/run_bounds.py --jobs 3                                # branch-and-price bounds, about 60 minutes
 ```
 
 `vrp solve` methods: `savings`, `i1`, `savings-ls`, `i1-ls` and `alns` (the default; `--time` or `--iterations`,
-`--seed`, `--history file.csv` for the convergence curve, `--disable shaw,ls,...` to switch parts off). Requires CMake
-3.24+, Ninja and a C++20 compiler (tested with GCC 13 and Clang 18). GoogleTest and Google Benchmark are fetched by
-CMake; OR-Tools is needed only for its baseline script.
+`--seed`, `--history file.csv` for the convergence curve, `--disable shaw,ls,...` to switch parts off). `vrp bound`
+options: `--objective distance|vehicles`, `--fleet K`, `--time`, `--start file` or `--alns-time`, `--root-only`,
+`--ng`, `--csv`. Requires CMake 3.24+, Ninja and a C++20 compiler (tested with GCC 13, Clang 18 and Apple Clang).
+HiGHS 1.11, GoogleTest and Google Benchmark are fetched by CMake; OR-Tools is needed only for its baseline script.
 
 ## Related projects
 
